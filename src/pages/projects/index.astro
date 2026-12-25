@@ -28,13 +28,13 @@ const projects = (await getCollection('projects'))
           <span class="status-chip">{project.data.status}</span>
         </div>
         <p class="project-period">{project.data.period}</p>
-        <h2><a href={`/projects/${project.id}/`}>{project.data.title}</a></h2>
+        <h2><a href={project.data.projectPath ?? `/projects/${project.id}/`}>{project.data.title}</a></h2>
         <p class="project-tagline">{project.data.tagline}</p>
         <p class="project-description">{project.data.description}</p>
         <div class="tag-row">
           {project.data.tags.map((tag) => <span>{tag}</span>)}
         </div>
-        <a class="project-link" href={`/projects/${project.id}/`}>
+        <a class="project-link" href={project.data.projectPath ?? `/projects/${project.id}/`}>
           Open project file <span aria-hidden="true">↗</span>
         </a>
       </article>

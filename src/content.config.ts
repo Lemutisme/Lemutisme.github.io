@@ -24,6 +24,8 @@ const projects = defineCollection({
     period: z.string(),
     citationYear: z.number().int(),
     order: z.number(),
+    // Some papers have a standalone page outside the shared project layout.
+    projectPath: z.string().regex(/^\/[a-z0-9-]+\/$/).optional(),
     tags: z.array(z.string()).default([]),
     links: z.array(z.object({
       label: z.string(),

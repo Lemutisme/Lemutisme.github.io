@@ -17,6 +17,9 @@ interface Props {
 }
 
 const { project } = Astro.props;
+if (project.data.projectPath) {
+  return Astro.redirect(project.data.projectPath, 301);
+}
 const { Content } = await render(project);
 const citationHref = `/projects/${project.id}/citation.bib`;
 const citationUrl = new URL(`/projects/${project.id}/`, Astro.site ?? Astro.url);
