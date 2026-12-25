@@ -14,7 +14,7 @@ tags:
   - Alignment
 links:
   - label: "Paper"
-    url: "https://www.duo-zhou.com/cumulative-fisher/paper.pdf?v=4"
+    url: "https://www.duo-zhou.com/cumulative-fisher/paper.pdf?v=5"
   - label: "Code"
     url: "https://github.com/Yuming-Lu/cumulative-fisher-protection"
 bibtex: |
