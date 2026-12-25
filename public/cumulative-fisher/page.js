@@ -1,4 +1,4 @@
-// Table 32, Qwen2.5-7B-Instruct, one Countdown checkpoint.
+// Table 24, Qwen2.5-7B-Instruct, one Countdown checkpoint.
 // For each metric, the order is uniform interpolation, then CFP.
 const results = {
   25: { scores: [[40.04,46.77], [70.66,72.02], [51.00,46.80], [60.63,67.14]], template: [12.2,0.0] },
@@ -12,19 +12,24 @@ const readout = document.querySelector('#readout');
 function updateChart() {
   const distance = choices.querySelector('input:checked').value;
   const { scores, template } = results[distance];
+  const values = [template, ...scores];
   rows.forEach((row, i) => {
     row.querySelectorAll('.bars > div').forEach((bar, j) => {
-      const value = scores[i][j].toFixed(2) + '%';
+      const value = values[i][j].toFixed(i === 0 ? 1 : 2) + '%';
+      bar.classList.toggle('inside', values[i][j] >= 71);
       bar.style.setProperty('--v', value);
       const method = j === 0 ? 'Uniform interpolation' : 'CFP';
       bar.querySelector('span').textContent = value;
       bar.setAttribute('role', 'img');
-      bar.setAttribute('aria-label', method + ' ' + value);
+      bar.setAttribute('aria-label', method + ', ' + row.querySelector('b').textContent.slice(0, -2) + ' ' + value);
     });
   });
-  readout.textContent = 'At ' + distance + '% distance, the Countdown template appears in ' +
-    template[1].toFixed(1) + '% of IFEval responses with CFP and ' + template[0].toFixed(1) +
-    '% with uniform interpolation.';
+  function difference(pair) {
+    const gap = pair[1] - pair[0];
+    return Math.abs(gap).toFixed(2) + ' points ' + (gap > 0 ? 'higher' : 'lower');
+  }
+  readout.textContent = 'At ' + distance + '% distance, CFP scores ' + difference(scores[0]) +
+    ' on IFEval and ' + difference(scores[3]) + ' on MMLU than uniform interpolation.';
 }
 choices.hidden = false;
 choices.addEventListener('change', updateChart);

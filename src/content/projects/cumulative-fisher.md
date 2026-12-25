@@ -1,7 +1,7 @@
 ---
 title: "Cumulative Fisher Protection"
-tagline: "At the same math accuracy, a model can move three times as far and preserve more of its safety behavior."
-description: "CFP uses a capability’s Fisher information to correct accumulated drift during post-training or recover a trained checkpoint in one step."
+tagline: "Where should a Fisher penalty act in an adaptive optimizer?"
+description: "CFP corrects accumulated drift after Adam proposes a step. Applied once to a 7B Countdown checkpoint, it raises IFEval accuracy from 12.0% to 43.3% while retaining 82% of the Countdown gain."
 status: "Under review"
 period: "2026"
 citationYear: 2026
@@ -14,7 +14,7 @@ tags:
   - Alignment
 links:
   - label: "Paper"
-    url: "https://www.duo-zhou.com/cumulative-fisher/paper.pdf"
+    url: "https://www.duo-zhou.com/cumulative-fisher/paper.pdf?v=4"
   - label: "Code"
     url: "https://github.com/Yuming-Lu/cumulative-fisher-protection"
 bibtex: |

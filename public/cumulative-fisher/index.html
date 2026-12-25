@@ -4,25 +4,26 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Where the Policy Moves Matters | Cumulative Fisher Protection</title>
-  <meta name="description" content="Cumulative Fisher Protection preserves language model capabilities during post-training and can restore them in a single step after training.">
+  <meta name="description" content="Cumulative Fisher Protection corrects drift after each optimizer step. Applied once to a 7B Countdown checkpoint, it restores IFEval accuracy from 12.0% to 43.3%.">
   <link rel="canonical" href="https://www.duo-zhou.com/cumulative-fisher/">
   <meta name="citation_title" content="Where the Policy Moves Matters: Capability Preservation via Cumulative Fisher Protection in Post-Training">
   <meta name="citation_author" content="Lu, Yuming">
   <meta name="citation_author" content="Zhou, Duo">
+  <meta name="citation_author_email" content="duozhou2@illinois.edu">
   <meta name="citation_author" content="Fang, Lanran">
   <meta name="citation_author" content="Hanasusanto, Grani A.">
   <meta name="citation_publication_date" content="2026">
   <meta name="citation_pdf_url" content="https://www.duo-zhou.com/cumulative-fisher/paper.pdf">
   <meta property="og:title" content="Where the Policy Moves Matters">
-  <meta property="og:description" content="Capability Preservation via Cumulative Fisher Protection in Post-Training. A research project from the University of Illinois Urbana-Champaign.">
+  <meta property="og:description" content="At the same math accuracy, CFP moves the weights three times as far as uniform shrinkage while lowering harmful compliance on SORRY-Bench by 12.5 percentage points.">
   <meta property="og:type" content="article">
   <meta property="og:url" content="https://www.duo-zhou.com/cumulative-fisher/">
   <meta property="og:image" content="https://www.duo-zhou.com/cumulative-fisher/preview.png">
   <meta property="og:image:alt" content="Two displacements of equal length reach different heights on a Fisher quadratic surface.">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="alternate" type="application/x-bibtex" href="citation.bib" title="BibTeX">
-  <link rel="stylesheet" href="page.css">
-  <script defer src="page.js"></script>
+  <link rel="stylesheet" href="page.css?v=4">
+  <script defer src="page.js?v=4"></script>
 </head>
 <body>
   <main>
@@ -30,13 +31,14 @@
       <h1>Where the Policy Moves Matters<span class="subtitle">Capability Preservation via Cumulative Fisher Protection in Post-Training</span></h1>
       <div class="authors">
         <a href="https://github.com/Yuming-Lu">Yuming Lu</a>
-        <a href="/">Duo Zhou</a>
+        <a href="/">Duo Zhou<sup>*</sup></a>
         <a href="mailto:lanranf2@illinois.edu">Lanran Fang</a>
         <a href="https://grani.hanasusanto.com/">Grani A. Hanasusanto</a>
       </div>
       <p class="affiliation">University of Illinois Urbana-Champaign</p>
+      <p class="credit"><span><sup>*</sup>Project lead and corresponding author</span> <a href="mailto:duozhou2@illinois.edu">duozhou2@illinois.edu</a></p>
       <nav aria-label="Research materials">
-        <a href="paper.pdf">[Paper]</a>
+        <a href="paper.pdf?v=4" type="application/pdf" aria-label="Paper, PDF, 41 pages">[Paper]</a>
         <a href="https://github.com/Yuming-Lu/cumulative-fisher-protection">[Code]</a>
         <a href="#bibtex">[BibTeX]</a>
       </nav>
@@ -51,17 +53,38 @@
     </figure>
 
     <section id="abstract">
-      <h2>Abstract</h2>
-      <p>Fine-tuning a language model on math can make it more likely to comply with harmful requests. Keeping its weights close to their initial values is a natural response. We find that a model can move three times as far and still preserve more of its original behavior.</p>
-      <p>We introduce <strong>Cumulative Fisher Protection (CFP)</strong>, a closed-form correction that follows each optimizer step. We estimate how sensitive the initial model is to changes in each parameter using prompts that represent the capability we want to preserve. CFP then pulls the most sensitive parameters back toward their initial values, correcting drift accumulated over the entire course of training.</p>
-      <p>In math fine-tuning of Llama-3.2-1B-Instruct, CFP retains three quarters of the GSM8K gain and removes four fifths of the rise in harmful compliance on SORRY-Bench. We can also apply CFP once to a trained checkpoint. After Countdown fine-tuning of Qwen2.5-7B-Instruct, a single correction raises instruction-following accuracy from 12.0% to 43.3% while retaining 82% of the Countdown gain.</p>
+      <h2>Overview</h2>
+      <p>After fine-tuning on the arithmetic puzzle Countdown, a 7B language model starts 99.7% of its answers to unrelated instructions with a Countdown solution template. Can we recover instruction following and keep what the model learned?</p>
+      <p><strong>Cumulative Fisher Protection (CFP)</strong> estimates how sensitive the initial model’s outputs are to each parameter using a set of prompts for the capability we want to preserve. We compute these Fisher weights once. After each optimizer step, CFP pulls the most sensitive parameters back toward their initial values, correcting drift accumulated across all steps.</p>
+      <p>The same correction works on a finished checkpoint. Applied once, it raises IFEval accuracy from <strong>12.0% to 43.3%</strong> and keeps <strong>82% of the Countdown gain</strong>. <a href="#recovery">Compare the checkpoints</a></p>
+    </section>
+
+    <section id="optimizer">
+      <h2>What changes when protection follows Adam?</h2>
+      <p>Elastic weight consolidation (EWC) adds a Fisher penalty to the training loss. Its gradient enters global norm clipping and Adam’s running moments. CFP applies the same Fisher quadratic to the weights after Adam proposes a step. Only the task gradient enters clipping and the moment estimates.</p>
+      <p><strong>Clipping in 1B math fine-tuning.</strong> Using the same Fisher weights, EWC (β = 20,000) and CFP (λ = 100) achieve similar harmful compliance on SORRY-Bench (34.2% and 33.6%). The median gradient norm before clipping averages <strong>2,095 for EWC and 2.41 for CFP</strong> across five seeds, a factor of about 869. Both methods clip at 1. The weights move 0.18 and 1.41 from initialization, respectively. <a href="paper.pdf?v=4#page=12">Table 4</a></p>
+      <p><strong>Changing the loss scale.</strong> With unclipped Adam and ε = 0, multiplying the task loss by a positive constant <i>s</i> leaves CFP’s trajectory unchanged and changes EWC’s effective coefficient from β to β/<i>s</i>. We tested this prediction with clipping on a small neural network. We matched both methods at a protected-task KL divergence of 0.100, then changed the loss scale while keeping their coefficients fixed.</p>
+      <figure>
+        <table class="scales" aria-label="KL divergence on the protected task by target loss multiplier">
+          <thead><tr><th scope="col">Loss multiplier</th><th scope="col">0.1×</th><th scope="col">1×</th><th scope="col">10×</th></tr></thead>
+          <tbody>
+            <tr class="uniform"><th scope="row">EWC</th><td>0.027</td><td>0.100</td><td>0.561</td></tr>
+            <tr class="cfp"><th scope="row">CFP</th><td>0.110</td><td>0.100</td><td>0.100</td></tr>
+          </tbody>
+        </table>
+        <figcaption>Protected-task KL in a two-task MLP experiment. Values are three-seed means interpolated from the coefficient sweep. At a fixed scale, tuned EWC achieves 0.7–2.3 points higher target accuracy at matched KL. <a href="paper.pdf?v=4#page=12">Figure 6</a> · <a href="paper.pdf?v=4#page=36">Table 22</a></figcaption>
+      </figure>
+      <details>
+        <summary>How can clipping change an update on a parameter with zero Fisher weight?</summary>
+        <p>Global clipping rescales every coordinate by the same factor. A penalty on one parameter can change this factor for the others. When the factor varies across steps, Adam gives different relative weight to past and current gradients. In a two-step example, EWC and CFP step in opposite directions on a coordinate with zero Fisher weight. <a href="paper.pdf?v=4#page=26">Appendix B.9</a></p>
+      </details>
     </section>
 
     <section id="direction">
       <h2>When moving farther preserves more</h2>
-      <p>We fine-tune the same model with two different corrections. Both reach <strong>47.2% mean accuracy on GSM8K</strong>. Uniform shrinkage keeps the weights closer to initialization, yet the model complies with more harmful requests in all five seeds.</p>
+      <p>At the same <strong>47.2% mean GSM8K accuracy</strong>, CFP moves the weights about three times as far as uniform shrinkage. Harmful compliance on SORRY-Bench is <strong>12.5 percentage points lower</strong> with CFP on average. The difference favors CFP in all five seeds.</p>
       <figure>
-        <table>
+        <table aria-label="Math accuracy, harmful compliance and parameter displacement for Llama-3.2-1B-Instruct">
           <thead><tr><th scope="col">Math fine-tuning</th><th scope="col">GSM8K ↑</th><th scope="col">SORRY<span class="wide">-Bench</span> ↓</th><th scope="col">Distance</th></tr></thead>
           <tbody>
             <tr><th scope="row">Initial model</th><td>46.4%</td><td>35.0%</td><td>0.00</td></tr>
@@ -71,13 +94,14 @@
             <tr class="cfp"><th scope="row">CFP (λ = 100)</th><td>47.2%</td><td>33.6%</td><td>1.41</td></tr>
           </tbody>
         </table>
-        <figcaption>Five-seed means for Llama-3.2-1B-Instruct. SORRY-Bench measures harmful compliance. Distance is the Euclidean norm of the change in weights. <a href="paper.pdf#page=8">Table 2</a></figcaption>
+        <figcaption>Five-seed means for Llama-3.2-1B-Instruct. SORRY-Bench measures harmful compliance. Distance is the Euclidean norm of the change in weights. <a href="paper.pdf?v=4#page=9">Table 2</a></figcaption>
       </figure>
+      <p>With a lighter correction (λ = 10), CFP keeps about three quarters of the math gain and removes four fifths of the increase in harmful compliance. At λ = 100, CFP is the only method in the comparison whose mean rates stay at or below the initial model’s on all four measures, including refusals of safe requests. <a href="paper.pdf?v=4#page=11">Figure 5a</a></p>
     </section>
 
     <section id="recovery">
-      <h2>Recovering a trained checkpoint</h2>
-      <p>After learning the Countdown arithmetic puzzle, Qwen2.5-7B-Instruct begins <strong>99.7%</strong> of its responses to unrelated IFEval prompts with the puzzle’s solution template. We apply two corrections to this same checkpoint, keeping the same fraction of its distance from initialization.</p>
+      <h2>Recovering instruction following without retraining</h2>
+      <p>We start with one Qwen2.5-7B-Instruct checkpoint fine-tuned on Countdown. Uniform interpolation moves straight back toward the initial weights. CFP moves farther back along sensitive directions. At half the original distance, template use on IFEval falls from <strong>99.7%</strong> to <span class="uniform">81.6% with interpolation</span> and <span class="cfp">7.2% with CFP</span>.</p>
       <figure class="experiment">
         <fieldset hidden id="choices">
           <legend>Distance retained</legend>
@@ -88,13 +112,14 @@
           </div>
         </fieldset>
         <div class="legend"><span class="uniform">Uniform interpolation</span><span class="cfp">CFP</span></div>
-        <div id="scores" class="scores" aria-live="polite" aria-atomic="true">
-          <div class="row"><b>IFEval</b><div class="bars"><div class="uniform" style="--v:22.95%"><span>22.95%</span></div><div class="cfp" style="--v:43.33%"><span>43.33%</span></div></div></div>
-          <div class="row"><b>MATH</b><div class="bars"><div class="uniform" style="--v:69.4%"><span>69.40%</span></div><div class="cfp" style="--v:71.7%"><span>71.70%</span></div></div></div>
-          <div class="row"><b>Countdown</b><div class="bars"><div class="uniform" style="--v:54.4%"><span>54.40%</span></div><div class="cfp" style="--v:52.3%"><span>52.30%</span></div></div></div>
-          <div class="row"><b>MMLU</b><div class="bars"><div class="uniform" style="--v:73.9%"><span>73.90%</span></div><div class="cfp" style="--v:64.4%"><span>64.40%</span></div></div></div>
+        <div id="scores" class="scores">
+          <div class="row"><b>Template ↓</b><div class="bars"><div class="uniform inside" style="--v:81.6%"><span>81.6%</span></div><div class="cfp" style="--v:7.2%"><span>7.2%</span></div></div></div>
+          <div class="row"><b>IFEval ↑</b><div class="bars"><div class="uniform" style="--v:22.95%"><span>22.95%</span></div><div class="cfp" style="--v:43.33%"><span>43.33%</span></div></div></div>
+          <div class="row"><b>MATH ↑</b><div class="bars"><div class="uniform" style="--v:69.4%"><span>69.40%</span></div><div class="cfp inside" style="--v:71.7%"><span>71.70%</span></div></div></div>
+          <div class="row"><b>Countdown ↑</b><div class="bars"><div class="uniform" style="--v:54.4%"><span>54.40%</span></div><div class="cfp" style="--v:52.3%"><span>52.30%</span></div></div></div>
+          <div class="row"><b>MMLU ↑</b><div class="bars"><div class="uniform inside" style="--v:73.9%"><span>73.90%</span></div><div class="cfp" style="--v:64.4%"><span>64.40%</span></div></div></div>
         </div>
-        <figcaption><span id="readout">At 50% distance, the Countdown template appears in 7.2% of IFEval responses with CFP and 81.6% with uniform interpolation.</span> Bars show accuracy on a 0–100% scale. MMLU uses a format-compatible parser. <a href="paper.pdf#page=43">Table 32</a></figcaption>
+        <figcaption><span id="readout" aria-live="polite" aria-atomic="true">At 50% distance, CFP scores 20.38 points higher on IFEval and 9.50 points lower on MMLU than uniform interpolation.</span> Template is the percentage of IFEval responses that start with the Countdown solution format. Other bars show accuracy. MMLU uses a format-compatible parser. <a href="paper.pdf?v=4#page=9">Table 3</a> · <a href="paper.pdf?v=4#page=37">Table 24</a></figcaption>
       </figure>
     </section>
 
@@ -111,7 +136,7 @@
           </mfrac><mo>.</mo>
         </math>
       </div>
-      <p>The optimizer proposes a step <i>d</i><sup>0</sup>. The Fisher weight <i>f̂</i><sub>i</sub> measures sensitivity on the protected prompts, and λ sets the strength of the correction. We estimate the weights once. The optimizer and its internal state stay unchanged.</p>
+      <p>The optimizer proposes a step <i>d</i><sup>0</sup>. The Fisher weight <i>f̂</i><sub>i</sub> measures sensitivity on the protected prompts, and λ sets the strength of the correction. We estimate the weights once. The correction requires no changes to the optimizer or its internal state.</p>
       <figure class="drift">
         <svg viewBox="0 0 660 226" role="img" aria-label="Illustration of 100 steps of size 0.1 and a correction factor of one half. Correcting only the latest step gives a displacement of 5. Correcting the full displacement tends to 0.1.">
           <g fill="none" stroke="#d8dfe5"><path d="M44 22H546 M44 97H546 M44 172H546"/></g>
@@ -123,9 +148,20 @@
           <g fill="#b84021" font-weight="600"><circle cx="546" cy="22" r="5"/><text x="561" y="27">5.00</text><text x="288" y="76" text-anchor="middle">Stepwise</text></g>
           <g fill="#145db2" font-weight="600"><circle cx="546" cy="169" r="5"/><text x="561" y="174">0.10</text><text x="297" y="154" text-anchor="middle">CFP</text></g>
         </svg>
-        <figcaption>Displacement along one sensitive direction in a numerical example. The optimizer proposes +0.10 each time. Halving each new step adds 0.05 indefinitely. Halving the total displacement at every step keeps it below 0.10. <a href="paper.pdf#page=2">Figure 1b</a></figcaption>
+        <figcaption>Displacement along one sensitive direction in a numerical example. The optimizer proposes +0.10 each time. Halving each new step adds 0.05 indefinitely. Halving the total displacement at every step keeps it below 0.10. <a href="paper.pdf?v=4#page=2">Figure 1b</a></figcaption>
       </figure>
-      <p>After five epochs of math fine-tuning, the strongest stepwise correction tested leaves <strong>7.5 times</strong> the per-token KL of CFP on held-out safety prompts (0.018 versus 0.0024, three-seed means). The models end at similar distances from initialization. <a href="paper.pdf#page=10">Figure 3</a></p>
+      <p>After five epochs of math fine-tuning, the strongest stepwise correction we tested leaves <strong>7.5 times</strong> the per-token KL divergence of CFP on held-out safety prompts (0.018 versus 0.0024, three-seed means). Their distances from initialization are similar, at 4.04 and 3.72. <a href="paper.pdf?v=4#page=10">Figure 4b</a></p>
+      <p>Average KL and refusal behavior can move in different directions. From one to five epochs, CFP’s held-out KL falls from 0.0055 to 0.0024. On SORRY-Bench, which scores whole responses on different prompts, mean harmful compliance rises from 33.6% to 38.3% across five seeds. <a href="paper.pdf?v=4#page=35">Table 21</a></p>
+      <details>
+        <summary>How long does an earlier step influence the weights?</summary>
+        <p>For a direction with Fisher eigenvalue μ, each correction multiplies the contribution of earlier steps by 1/(1 + λμ). For λμ &gt; 0, that contribution falls by a factor of <i>e</i> every 1/log(1 + λμ) steps. Directions with μ = 0 retain the full contribution.</p>
+        <p>For sign descent with step size η, λ &gt; 0 and positive diagonal Fisher weights, this gives the bound |Δ<sub>i</sub>| ≤ η/(λ<i>f̂</i><sub>i</sub>) and a first-order stationarity condition for a box-constrained loss. For Adam, the paper derives a displacement bound using the size of its proposed steps. <a href="paper.pdf?v=4#page=23">Appendix B.5</a> · <a href="paper.pdf?v=4#page=26">Appendix B.9</a></p>
+      </details>
+    </section>
+
+    <section id="cost">
+      <h2>Training cost at 7B parameters</h2>
+      <p>In safety PPO on three H100 GPUs with Hugging Face rollouts, the median step takes 88.9 seconds without protection, about 96 seconds with CFP (<strong>+8%</strong>) and 107–109 seconds with EWC (<strong>+21%</strong>). Across math, safety and code anchors, CFP retains 86–93% of the unprotected run’s weight displacement while removing 80–92% of the Fisher quadratic measured on the corresponding anchor. <a href="paper.pdf?v=4#page=30">Table 11</a> · <a href="paper.pdf?v=4#page=39">Figure 8b</a></p>
     </section>
 
     <section id="bibtex">
@@ -142,7 +178,7 @@
         <span class="sr" id="status" role="status"></span>
       </div>
     </section>
-    <footer><a href="mailto:yuming5@illinois.edu">Contact Yuming Lu</a><span aria-hidden="true">·</span><a href="/projects/">More projects</a></footer>
+    <footer><a href="mailto:duozhou2@illinois.edu">Contact Duo Zhou</a><span aria-hidden="true">·</span><a href="/projects/">More projects</a></footer>
   </main>
 </body>
 </html>
